@@ -1,20 +1,37 @@
 # DejaOps — Incident & Release Guardian with Institutional Memory
 
-> **Hackathon Theme:** *AI Agents That Learn Using Hindsight*  
-> **Memory Engine:** [Vectorize Hindsight](https://hindsight.vectorize.io/) (`@vectorize-io/hindsight-client`)  
-> **LLM Support:** [Groq](https://groq.com/) (`openai/gpt-oss-120b` / `qwen/qwen3-32b`) + zero-key structured fallback
+> Your engineering team's memory. Your next incident's advantage.
 
-Stateless AI chatbots forget every outage the moment the Slack thread closes. **DejaOps** gives engineering teams **institutional memory** that compounds over time — turning yesterday's painful postmortem into today's 5-minute fix and tomorrow's blocked regression.
+**DejaOps** is an incident response and pull-request risk analysis application built with React 18, TypeScript, Vite 6, Tailwind CSS 3, Recharts, Express 4, the official [`@vectorize-io/hindsight-client`](https://github.com/vectorize-io/hindsight) SDK, and the xAI Grok Responses API.
+
+Stateless LLMs forget every outage as soon as the thread closes. DejaOps keeps persistent [agent memory](https://vectorize.io/what-is-agent-memory) powered by [Hindsight](https://hindsight.vectorize.io/) so teams remember confirmed root causes, verified fixes, and failed approaches (**dead ends**) across both live incidents and code reviews.
 
 ---
 
-## Why DejaOps Stands Out
+## Core Capabilities
 
-1. **Not Another Chatbot** — It is a dual-mode SRE command center:
-   - **War-Room (Reactive):** Paste an outage alert/stack trace and watch a side-by-side **Before (Stateless LLM)** vs **After (DejaOps + Hindsight)** diagnosis.
-   - **Pre-Flight Risk Radar (Proactive):** Scan pull request diffs *before* deploy and block changes that match past outages.
-2. **Dead-End Blocking (Unique Innovation):** Most AI agents only suggest what to try. DejaOps remembers **what failed before and made outages worse** (e.g., *"Rolling-restarting `payments-api` pods triggered a reconnect storm that jumped 502s from 18% to 74%"*) and explicitly blocks teammates from repeating it.
-3. **Visible Learning Curve ("Memory Time-Machine"):** Scrub the slider from **Day 1 (Cold Start)** → **Week 1** → **Month 1** → **Month 2** → **Live Now** and watch the exact same alert evolve from generic 20% confidence to pinpoint 95%+ root-cause diagnosis in real time.
+- **War-Room (Reactive Incident Response)**
+  - Side-by-side comparison between a stateless model diagnosis and a memory-backed diagnosis.
+  - **Dead-End Blocking:** Highlights previously attempted fixes that failed or worsened an outage (for example, rolling-restarting `payments-api` pods during PgBouncer saturation).
+  - **Confirmed Facts vs. Hypotheses:** Separates observed evidence from inferences to verify.
+  - **Actionable Runbook:** Ordered steps with preconditions, risks, rollback guidance, verification checks, and one-click copy buttons.
+  - **Memory Time-Machine:** Scrub from **Day 1** → **Week 1** → **Month 1** → **Month 2** → **Live Now** to replay stored memory state.
+  - **Resolve & Teach:** Slide-over drawer requiring explicit human confirmation before calling `retain()` and optionally refreshing the service playbook via `reflect()`.
+
+- **Pre-Flight Radar (Proactive PR Risk Scanner)**
+  - Scans PR diffs against historical outages using a documented **0–100 risk rubric**:
+    - Reproduces known historical outage pattern (0–40 pts)
+    - Reintroduces failed fix / removed guardrail (0–25 pts)
+    - High-blast-radius infra / schema / traffic change (0–20 pts)
+    - Semantic / entity overlap with prior incidents (0–15 pts)
+  - Verdict thresholds: `75–100` **BLOCK DEPLOY**, `40–74` **CAUTION**, `0–39` **GO** *(advisory recommendation only — does not block CI/CD pipelines unless integrated)*.
+  - Categorized interactive pre-deployment checklist with completion tracking.
+
+- **Memory Brain (Observability & Synthesis)**
+  - Interactive SVG **Entity-Incident Knowledge Graph** connecting services, incidents, mental models, dead ends, root causes, fixes, and engineers.
+  - **Learning Curve** (Recharts) plotting MTTR, baseline recall reference, and service recurrence trends.
+  - **Service Playbooks (`reflect()`):** Synthesizes recurring root causes, risk windows, failure patterns, and recommended playbooks per service.
+  - **Memory Explorer & API Operation Log:** Filter memories by type (`world`, `experience`, `observation`) and origin (`sample`, `user`, `hindsight-cloud`), and inspect `recall()`, `retain()`, and `reflect()` calls.
 
 ---
 
@@ -22,61 +39,74 @@ Stateless AI chatbots forget every outage the moment the Slack thread closes. **
 
 ```mermaid
 flowchart LR
-    UI["React + Vite + Tailwind UI<br/>(War-Room • Risk Radar • Memory Brain)"] -->|REST /api/*| API["Express API Server<br/>(server/index.js)"]
+    UI["React + TypeScript + Vite UI<br/>(Landing • War-Room • Pre-Flight Radar • Memory Brain)"] -->|REST /api/*| API["Express 4 API Server<br/>(server/index.js)"]
     API --> MEM["MemoryEngine<br/>(server/memoryEngine.js)"]
-    API --> LLM["LLMEngine<br/>(Groq openai/gpt-oss-120b)"]
-    MEM -->|Live Mode| HS["Vectorize Hindsight Cloud / Docker<br/>retain() • recall() • reflect()"]
-    MEM -->|Zero-Key Fallback| LOCAL["Local Mirror Engine<br/>(data/memory-store.json + 4-way TEMPR)"]
+    API --> LLM["LLMEngine<br/>(server/llmEngine.js)"]
+    MEM -->|Cloud Mode| HS["Vectorize Hindsight API<br/>retain() • recall() • reflect()"]
+    MEM -->|Local Mirror| JSON["data/memory-store.json"]
+    LLM -->|Live Mode| XAI["xAI Grok Responses API<br/>POST /v1/responses"]
 ```
 
 ---
 
-## How Hindsight Memory Is Used
-
-Hindsight is not bolted on — it is the **core brain** of DejaOps across all three primitives:
-
-| Hindsight Primitive | Where DejaOps Uses It |
-| :--- | :--- |
-| **`retain()`** | When an engineer closes an incident in the War-Room (*"Resolve & Teach Hindsight"*), DejaOps persists the **confirmed root cause**, **verified runbook**, **dead-end anti-patterns**, **engineer**, **MTTR**, and **temporal window** into the team's Hindsight bank. |
-| **`recall()`** | Every War-Room triage and Pre-Flight PR scan runs Hindsight retrieval (semantic, BM25 keyword, entity graph, and temporal correlation) to pull exact matching past incidents, architecture world facts, and mental models. The **4-Way TEMPR Recall Trace** exposes the live scores right in the UI. |
-| **`reflect()`** | After retaining new incidents (or on-demand from the Memory Brain), DejaOps triggers `reflect()` to synthesize durable **Service Mental Models** (e.g., *"100% of `payments-api` 502 storms near 14:00 UTC trace to PgBouncer slot starvation, not CPU — keep `podCount × DB_POOL_MAX ≤ 260`"*). |
-
----
-
-## Quick Start (Works Immediately — Zero Keys Required!)
+## Quick Start
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**!
+- **Frontend:** `http://localhost:5173`
+- **Backend API:** `http://localhost:3001`
 
-Out of the box, DejaOps loads **NovaPay's realistic 90-day incident history** (14 memories: world facts, 9 real-style P0/P1/P2 postmortems, and 2 synthesized mental models) using its persistent Local Mirror Engine so judges can demo instantly without setup friction.
+Out of the box, DejaOps loads a **synthetic NovaPay fintech dataset** (14 baseline memories across 90 days, 4 outage presets, and 4 PR presets) so you can explore the full workflow immediately.
 
-### Connect Live Hindsight Cloud & Groq (Recommended for Judging)
-
-1. Copy `.env.example` to `.env` **or** click the **Settings icon** in the top-right corner of the app!
-2. Register on [Hindsight Cloud](https://ui.hindsight.vectorize.io) and redeem promo code `MEMHACK1218` for **$50 free credits**.
-3. Paste:
-   - `HINDSIGHT_BASE_URL=https://api.hindsight.vectorize.io` (or `http://localhost:8888` for self-hosted Docker)
-   - `HINDSIGHT_API_KEY=hsk_...`
-   - `HINDSIGHT_BANK_ID=dejaops-novapay`
-   - `GROQ_API_KEY=gsk_...`
-4. Click **Test**, then **Seed Hindsight** to push all NovaPay memories directly into your live Hindsight Cloud bank via `retain()`.
+- **Start Empty** clears only local synthetic sample records (user-created records and remote Hindsight Cloud banks are never deleted).
+- **Reset Demo** restores the baseline sample records while preserving user-created records.
 
 ---
 
-## 60-Second Judge Demo Script
+## Environment Configuration
 
-1. **0:00–0:15 (Problem + Before/After):** On **War-Room**, look at the `payments-api 502 Storm (Friday 14:14 UTC)` alert. Point to **Left (Stateless LLM)**: generic textbook steps that *literally recommend rolling-restarting pods*. Point to **Right (DejaOps + Hindsight)**: identifies PgBouncer saturation + `invoice_sync` correlation, **blocks the pod-restart dead-end**, and gives the exact runbook (`~8m` vs `~49m`).
-2. **0:15–0:30 (Learning Curve):** Drag the **Memory Time-Machine** slider from **Live Now** back to **Day 1 (Cold Start)** — watch confidence drop and the warning disappear. Drag forward to **Month 2** and **Live Now** — watch it lock back onto the exact root cause!
-3. **0:30–0:45 (Closed-Loop Learning + Proactive Radar):** Click **Resolve & Teach Hindsight** → commit a resolution → live `retain()` + `reflect()` fires. Switch to **Pre-Flight Radar** and click `PR #1084` — watch DejaOps return **BLOCK DEPLOY (Risk 94)** citing `INC-2011`, `INC-2041`, and `INC-2064`.
-4. **0:45–1:00 (Memory Brain Proof):** Open **Memory Brain** → click a node in the **Entity-Incident Graph**, show the **MTTR Learning Curve** (`52m → 11m`), hit **Reflect**, and inspect the live **Hindsight API Trace**.
+Copy `.env.example` to `.env` (never commit `.env` — credentials stay backend-only):
+
+```env
+PORT=3001
+
+# xAI Grok API (https://console.x.ai/)
+XAI_API_KEY=
+XAI_MODEL=grok-4.7
+
+# Vectorize Hindsight Cloud (https://hindsight.vectorize.io/)
+HINDSIGHT_BASE_URL=https://api.hindsight.vectorize.io
+HINDSIGHT_API_KEY=
+HINDSIGHT_BANK_ID=
+```
+
+When cloud keys are omitted or unavailable, DejaOps falls back to its local JSON mirror and deterministic local rules without silently substituting another LLM provider.
 
 ---
 
-## Production Build
+## Backend API Endpoints
+
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Server liveness & uptime |
+| `GET` | `/api/bootstrap` | Initial state, presets, graph, and learning curve |
+| `GET` | `/api/status` | Memory and LLM connection status |
+| `POST` | `/api/triage` | Recall memories and analyze an active incident |
+| `POST` | `/api/resolve` | Persist a confirmed incident resolution (`retain()` + optional `reflect()`) |
+| `POST` | `/api/scan-pr` | Score a PR diff against historical outages (0–100 rubric) |
+| `POST` | `/api/reflect` | Synthesize a service mental model / playbook |
+| `POST` | `/api/memories/search` | Search and filter stored institutional memories |
+| `POST` | `/api/memories/:id/retry-sync` | Retry syncing a local record to Hindsight Cloud |
+| `POST` | `/api/demo/reset` | Restore synthetic sample records (preserves user records) |
+| `POST` | `/api/demo/clear` | Clear synthetic sample records only (remote bank untouched) |
+| `POST` | `/api/config/test` | Verify Hindsight Cloud and xAI Grok connectivity |
+
+---
+
+## Build & Typecheck
 
 ```bash
 npm run typecheck
@@ -84,4 +114,10 @@ npm run build
 npm start
 ```
 
-The Express server serves both `/api/*` and the compiled `dist/` frontend on `http://localhost:3001`.
+---
+
+## Resources
+
+- [Hindsight GitHub Repository](https://github.com/vectorize-io/hindsight)
+- [Hindsight Documentation](https://hindsight.vectorize.io/)
+- [What Is Agent Memory (Vectorize)](https://vectorize.io/what-is-agent-memory)
